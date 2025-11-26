@@ -2,7 +2,7 @@ import argparse
 import glob
 import multiprocessing
 import os
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from random import randint
 
@@ -60,7 +60,7 @@ def main(set_name: str, min_colors: int = 3, max_colors: int = 15) -> None:
 
     num_cpus = multiprocessing.cpu_count()
 
-    with ThreadPoolExecutor(max_workers=num_cpus) as executor:
+    with ProcessPoolExecutor(max_workers=num_cpus) as executor:
         futures = [
             executor.submit(
                 transform_image,
