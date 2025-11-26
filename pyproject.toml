@@ -11,9 +11,10 @@ dependencies = [
     "matplotlib >=3.10.7",
     "sam3 >=0.1.2",
     "scikit-learn >=1.7.2",
-    "torch >=2.9.1 @https://download.pytorch.org/whl/cu126",
-    "torchvision >=0.24.1 @https://download.pytorch.org/whl/cu126",
-    "torchaudio >=2.9.1 @https://download.pytorch.org/whl/cu126",
+    "torch >=2.9.1",
+    "torchvision >=0.24.1",
+    "torchaudio >=2.9.1",
+    "albumentations>=2.0.8",
 ]
 
 [project.optional-dependencies]
