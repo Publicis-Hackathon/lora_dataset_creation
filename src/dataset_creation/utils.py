@@ -1,6 +1,6 @@
 import os
 from collections import Counter
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
 from PIL import Image
@@ -85,3 +85,17 @@ def get_image_palette_with_mask(
         for color, freq in color_count.items()
         if freq >= discard_threshold
     ]
+
+
+def recolor_palette_image(
+    img: Image.Image, color_mapping: Dict[Tuple[int, int, int], Tuple[int, int, int]]
+) -> Image.Image:
+    """Returns the image recolored given a RGB to RGB mapping."""
+    arr = np.array(img)
+
+    # Vectorized recoloring
+    for src, dst in color_mapping.items():
+        mask = np.all(arr == src, axis=-1)
+        arr[mask] = dst
+
+    return Image.fromarray(arr)

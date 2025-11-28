@@ -3,9 +3,10 @@ import glob
 import json
 import multiprocessing
 import os
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from pathlib import Path
 from random import randint
+from typing import List
 
 import albumentations as A
 import cv2
@@ -14,7 +15,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from dataset_creation.quantize_image import quantize_image
-from dataset_creation.utils import DATA_FOLDER, get_image_palette, rgb_to_hex
+from dataset_creation.utils import DATA_FOLDER, get_image_palette
 
 
 def transform_image(
@@ -51,22 +52,30 @@ def main(set_name: str, min_colors: int = 3, max_colors: int = 15) -> None:
     num_cpus = multiprocessing.cpu_count()
 
     with ProcessPoolExecutor(max_workers=num_cpus) as executor:
-        futures = [
-            executor.submit(
-                transform_image,
-                path=img_path,
-                q_img_path=img_path.replace(set_name, f"quantized_{set_name}", 1),
-                palette_path=img_path.replace(
-                    set_name, f"palettes_{set_name}", 1
-                ).replace(Path(img_path).suffix, ".json"),
-                min_colors=min_colors,
-                max_colors=max_colors,
+        futures: List[Future[None]] = []
+        for img_path in images_paths:
+            # Save as a png to preserve palette
+            q_img_path = Path(
+                img_path.replace(set_name, f"quantized_{set_name}", 1)
+            ).with_suffix(".png")
+
+            palette_path = Path(
+                img_path.replace(set_name, f"palettes_{set_name}", 1)
+            ).with_suffix(".json")
+
+            futures.append(
+                executor.submit(
+                    transform_image,
+                    path=img_path,
+                    q_img_path=str(q_img_path),
+                    palette_path=str(palette_path),
+                    min_colors=min_colors,
+                    max_colors=max_colors,
+                )
             )
-            for img_path in images_paths
-        ]
 
         for future in tqdm(
-            as_completed(futures), total=len(futures), desc="Processing fonts"
+            as_completed(futures), total=len(futures), desc="Processing images"
         ):
             future.result()  # Trigger exceptions if any occurred
 
