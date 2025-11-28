@@ -14,7 +14,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from dataset_creation.quantize_image import quantize_image
-from dataset_creation.utils import DATA_FOLDER, rgb_to_hex
+from dataset_creation.utils import DATA_FOLDER, get_image_palette, rgb_to_hex
 
 
 def transform_image(
@@ -34,18 +34,7 @@ def transform_image(
         )
 
     q_img = quantize_image(image=img, n_colors=randint(min_colors, max_colors))
-
-    colors = q_img.getpalette()
-
-    if colors is not None:
-        rgb_colors = [
-            (colors[i], colors[i + 1], colors[i + 2]) for i in range(0, len(colors), 3)
-        ]
-    else:
-        # Fallback if getpalette fails
-        rgb_colors = list(set(q_img.getdata()))
-
-    hex_colors = [rgb_to_hex(rgb=rgb) for rgb in rgb_colors]
+    hex_colors = get_image_palette(img=q_img)
 
     q_img.save(q_img_path)
     with open(palette_path, "w", encoding="utf-8") as f:
