@@ -1,5 +1,6 @@
 import argparse
 import glob
+import json
 import multiprocessing
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -48,7 +49,7 @@ def transform_image(
 
     q_img.save(q_img_path)
     with open(palette_path, "w", encoding="utf-8") as f:
-        f.write(str(hex_colors))
+        json.dump(hex_colors, f)
 
 
 def main(set_name: str, min_colors: int = 3, max_colors: int = 15) -> None:
@@ -68,7 +69,7 @@ def main(set_name: str, min_colors: int = 3, max_colors: int = 15) -> None:
                 q_img_path=img_path.replace(set_name, f"quantized_{set_name}", 1),
                 palette_path=img_path.replace(
                     set_name, f"palettes_{set_name}", 1
-                ).replace(Path(img_path).suffix, ".txt"),
+                ).replace(Path(img_path).suffix, ".json"),
                 min_colors=min_colors,
                 max_colors=max_colors,
             )
