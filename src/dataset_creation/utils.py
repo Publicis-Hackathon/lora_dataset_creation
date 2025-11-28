@@ -66,6 +66,7 @@ def get_image_palette_with_mask(
         List[str]: The colors as hexcodes.
     """
     alpha_im = Image.fromarray(binary_mask.astype(np.uint8), mode="1")
+    img = img.copy()  # Copy to keep the original image unchanged
     img.putalpha(alpha_im)
 
     img_arr = np.array(img)
