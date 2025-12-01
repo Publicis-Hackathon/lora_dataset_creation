@@ -1,6 +1,6 @@
 import os
 from collections import Counter
-from typing import Dict, List, Tuple
+from typing import Dict, List, Literal, Tuple
 
 import numpy as np
 from PIL import Image
@@ -99,3 +99,56 @@ def recolor_palette_image(
         arr[mask] = dst
 
     return Image.fromarray(arr)
+
+
+def recolor_by_nearest(
+    img: Image.Image,
+    old_palette: List[Tuple[int, int, int]],
+    new_palette: List[Tuple[int, int, int]],
+    metric: Literal["L1", "L2"] = "L2",
+) -> Tuple[Image.Image, List[Tuple[int, int, int]]]:
+    """Recolors an image using a nearest-color mapping between `old_palette` and `new_palette`.
+
+    The resulting image might only use a subset of the `new_palette`.
+
+    Args:
+        img: Input PIL Image (RGB).
+        old_palette: List of RGB tuples of the old palette.
+        new_palette: List of RGB tuples of the new palette.
+        metric: Whether to use L1 or L2 metric.
+
+    Returns:
+        A tuple with the recolored PIL image as first element and the used subset of `new_palette`.
+    """
+    img_arr = np.array(img)
+    old_palette_arr = np.array(old_palette, dtype=float)
+    new_palette_arr = np.array(new_palette, dtype=float)
+
+    # Step 1: Compute nearest new_palette color for each old_palette color
+    if metric == "L2":
+        dists = np.sqrt(
+            ((old_palette_arr[:, None, :] - new_palette_arr[None, :, :]) ** 2).sum(
+                axis=2
+            )
+        )
+    else:
+        dists = np.abs(old_palette_arr[:, None, :] - new_palette_arr[None, :, :]).sum(
+            axis=2
+        )
+
+    nearest_idx = np.argmin(dists, axis=1)  # which new color each old color maps to
+    mapped_colors = new_palette_arr[nearest_idx]
+
+    # Step 2: Recolor image by mapping each pixel
+    recolored_arr = img_arr.copy()
+    for old_color, new_color in zip(
+        old_palette_arr.astype(np.uint8), mapped_colors.astype(np.uint8)
+    ):
+        mask = np.all(img_arr == old_color, axis=2)
+        recolored_arr[mask] = new_color
+
+    # Get unique RGB tuples in the recolored image
+    unique_colors = np.unique(recolored_arr.reshape(-1, 3), axis=0)
+    used_palette_subset = [(int(r), int(g), int(b)) for r, g, b in unique_colors]
+
+    return Image.fromarray(recolored_arr.astype(np.uint8), "RGB"), used_palette_subset
