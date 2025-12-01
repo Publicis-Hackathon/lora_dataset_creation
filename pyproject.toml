@@ -1,5 +1,5 @@
 [project]
-name = "fibo"
+name = "fibo_lora"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -11,10 +11,14 @@ dependencies = [
     "matplotlib >=3.10.7",
     "sam3 >=0.1.2",
     "scikit-learn >=1.7.2",
-    "torch >=2.9.1",
-    "torchvision >=0.24.1",
-    "torchaudio >=2.9.1",
+    "torch >=2.8.0",
+    "torchvision >=0.20.0",
+    "torchaudio >=2.8.0",
     "albumentations>=2.0.8",
+    "scikit-image>=0.25.2",
+    "google-genai>=1.52.0",
+    "dotenv>=0.9.9",
+    "fibo",
 ]
 
 [project.optional-dependencies]
@@ -59,3 +63,6 @@ train = [
     "scikit-image",
     "scikit-learn",
 ]
+
+[tool.uv.sources]
+fibo = { git = "https://github.com/Bria-AI/FIBO.git" }
