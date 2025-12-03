@@ -66,3 +66,6 @@ train = [
 
 [tool.uv.sources]
 fibo = { git = "https://github.com/Bria-AI/FIBO.git" }
+
+[tool.pylint.TYPECHECK]
+ignored-modules = ["cv2"]

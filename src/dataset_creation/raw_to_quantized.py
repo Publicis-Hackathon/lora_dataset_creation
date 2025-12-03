@@ -1,5 +1,4 @@
 import argparse
-import glob
 import json
 import multiprocessing
 import os
@@ -8,14 +7,14 @@ from pathlib import Path
 from random import randint
 from typing import List
 
-import albumentations as A
+import albumentations as A  # type: ignore[import]
 import cv2
 import numpy as np
 from PIL import Image
 from tqdm import tqdm
 
 from dataset_creation.quantize_image import quantize_image
-from dataset_creation.utils import DATA_FOLDER, get_image_palette
+from dataset_creation.utils import DATA_FOLDER, get_image_palette, get_images_in_folder
 
 
 def transform_image(
@@ -37,6 +36,9 @@ def transform_image(
     q_img = quantize_image(image=img, n_colors=randint(min_colors, max_colors))
     hex_colors = get_image_palette(img=q_img)
 
+    os.makedirs(Path(q_img_path).parent, exist_ok=True)
+    os.makedirs(Path(palette_path).parent, exist_ok=True)
+
     q_img.save(q_img_path)
     with open(palette_path, "w", encoding="utf-8") as f:
         json.dump(hex_colors, f)
@@ -44,10 +46,7 @@ def transform_image(
 
 def main(set_name: str, min_colors: int = 3, max_colors: int = 15) -> None:
     """Main function to process all images in the set."""
-    images_paths = glob.glob(os.path.join(DATA_FOLDER, set_name, "*"))
-
-    os.makedirs(os.path.join(DATA_FOLDER, f"quantized_{set_name}"), exist_ok=True)
-    os.makedirs(os.path.join(DATA_FOLDER, f"palettes_{set_name}"), exist_ok=True)
+    images_paths = get_images_in_folder(folder_path=os.path.join(DATA_FOLDER, set_name))
 
     num_cpus = multiprocessing.cpu_count()
 

@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Union
 
 from dotenv import load_dotenv
-from fibo_inference.vlm.common import DEFAULT_SAMPLING
-from fibo_inference.vlm.gemini_api import json_promptify
+from fibo_inference.vlm.common import DEFAULT_SAMPLING  # type: ignore[import]
+from fibo_inference.vlm.gemini_api import json_promptify  # type: ignore[import]
 from google import genai
 from PIL import Image
 from tqdm import tqdm
@@ -58,7 +58,7 @@ def main(set_name: str = "pexels_images") -> None:
                 engine=engine,
                 img_path=img_path,
                 output_path=Path(
-                    img_path.replace("quantized_", "json_prompts_")
+                    img_path.replace("quantized_", "json_prompts_", 1)
                 ).with_suffix(".json"),
             )
             for img_path in image_paths

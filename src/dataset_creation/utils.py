@@ -1,11 +1,35 @@
 import os
 from collections import Counter
-from typing import Dict, List, Literal, Tuple
+from typing import Dict, Generator, List, Literal, Tuple
 
 import numpy as np
 from PIL import Image
 
 DATA_FOLDER = os.path.join("/fibo_hackathon", "data")
+
+
+def get_images_in_folder(folder_path: str) -> List[str]:
+    """
+    Recursively scans a folder for image files.
+
+    Args:
+        folder_path (str): The path to the folder to scan.
+
+    Returns:
+        List[str]: A list of paths to image files.
+    """
+
+    def recursive_scan(path: str) -> Generator[str, None, None]:
+        with os.scandir(path) as entries:
+            for entry in entries:
+                if entry.is_file() and entry.name.endswith(
+                    (".png", ".jpg", ".jpeg", ".bmp", ".webp")
+                ):
+                    yield entry.path
+                elif entry.is_dir():
+                    yield from recursive_scan(entry.path)
+
+    return list(recursive_scan(folder_path))
 
 
 def rgb_to_hex(rgb: Tuple[int, int, int]) -> str:
@@ -45,7 +69,7 @@ def get_image_palette(img: Image.Image) -> List[str]:
         ]
     else:
         # Fallback if getpalette fails
-        rgb_colors = list(set(img.getdata()))
+        rgb_colors: List[Tuple[int, int, int]] = list(set(img.getdata()))  # type: ignore[arg-type]
 
     return [rgb_to_hex(rgb=rgb) for rgb in rgb_colors]
 
@@ -99,6 +123,30 @@ def recolor_palette_image(
         arr[mask] = dst
 
     return Image.fromarray(arr)
+
+
+def recolor(
+    img: Image.Image, color_mapping: Dict[Tuple[int, int, int], Tuple[int, int, int]]
+) -> Image.Image:
+    """Recolors an image using a given mapping.
+
+    Args:
+        img: Input PIL Image (RGB).
+        color_mapping: Mapping from old colors (RGB tuples) to new.
+
+    Returns:
+        The recolored PIL image.
+    """
+    img_arr = np.array(img, dtype=np.uint8)
+
+    recolored_arr = img_arr.copy()
+    for old_color, new_color in color_mapping.items():
+        old_np = np.array(old_color, dtype=np.uint8)
+        new_np = np.array(new_color, dtype=np.uint8)
+        mask = np.all(img_arr == old_np, axis=2)
+        recolored_arr[mask] = new_np
+
+    return Image.fromarray(recolored_arr)
 
 
 def recolor_by_nearest(

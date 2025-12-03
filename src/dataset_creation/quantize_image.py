@@ -26,8 +26,8 @@ def quantize_image(
     flat_img = image.reshape(-1, c)
 
     kmeans = KMeans(n_clusters=n_colors, random_state=0, n_init="auto")
-    labels = kmeans.fit_predict(flat_img)
-    quantized_flat = kmeans.cluster_centers_[labels].astype(np.uint8)
+    labels = kmeans.fit_predict(flat_img)  # type: ignore[arg-type]
+    quantized_flat = kmeans.cluster_centers_[labels].astype(np.uint8)  # type: ignore[arg-type]
     quantized_img = quantized_flat.reshape(h, w, c)
     return Image.fromarray(quantized_img)
 
