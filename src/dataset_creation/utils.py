@@ -1,3 +1,4 @@
+import colorsys
 import os
 from collections import Counter
 from typing import Dict, Generator, List, Literal, Tuple
@@ -125,6 +126,7 @@ def recolor_palette_image(
     return Image.fromarray(arr)
 
 
+<<<<<<< Updated upstream
 def recolor(
     img: Image.Image, color_mapping: Dict[Tuple[int, int, int], Tuple[int, int, int]]
 ) -> Image.Image:
@@ -200,3 +202,17 @@ def recolor_by_nearest(
     used_palette_subset = [(int(r), int(g), int(b)) for r, g, b in unique_colors]
 
     return Image.fromarray(recolored_arr.astype(np.uint8), "RGB"), used_palette_subset
+=======
+def hex_to_hsl(hex_colors: str) -> Tuple[float, float, float]:
+    """Convert palette hex colors to HSL for plotting"""
+    hsl_colors = []
+    for hex_color in hex_colors:
+        # Convert hex to RGB
+        rgb = np.array([int(hex_color[i:i+2], 16) for i in (1, 3, 5)]) / 255.0
+        # Convert RGB to LAB
+        hsl = colorsys.rgb_to_hls(rgb[0], rgb[1], rgb[2])
+        hsl_colors.append(hsl)
+
+    hsl_colors = np.array(hsl_colors)
+    return hsl_colors
+>>>>>>> Stashed changes
