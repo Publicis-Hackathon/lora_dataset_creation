@@ -4,8 +4,8 @@ import multiprocessing
 import os
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from pathlib import Path
-from random import randint
-from typing import List
+from random import randint, random, sample
+from typing import List, Optional
 
 import albumentations as A  # type: ignore[import]
 import cv2
@@ -13,8 +13,12 @@ import numpy as np
 from PIL import Image
 from tqdm import tqdm
 
-from dataset_creation.quantize_image import quantize_image
+from dataset_creation.colorization import recolorize
+from dataset_creation.quantize_image import quantize_image, quantize_image_pil
 from dataset_creation.utils import DATA_FOLDER, get_image_palette, get_images_in_folder
+
+K_MEANS_PROB = 0.95
+RECOLOR_RANDOM_PROB = 0.1
 
 
 def transform_image(
@@ -33,7 +37,17 @@ def transform_image(
             resize_augm(image=np.asarray(img), force_apply=True)["image"]
         )
 
-    q_img = quantize_image(image=img, n_colors=randint(min_colors, max_colors))
+    n_colors = randint(min_colors, max_colors)
+    if random() < K_MEANS_PROB:
+        q_img = quantize_image(image=img, n_colors=n_colors)
+    else:
+        q_img = quantize_image_pil(
+            image=img, n_colors=n_colors, method=Image.Quantize.MAXCOVERAGE
+        )
+
+    if random() < RECOLOR_RANDOM_PROB:
+        q_img = recolorize(img=q_img)
+
     hex_colors = get_image_palette(img=q_img)
 
     os.makedirs(Path(q_img_path).parent, exist_ok=True)
@@ -44,9 +58,16 @@ def transform_image(
         json.dump(hex_colors, f)
 
 
-def main(set_name: str, min_colors: int = 3, max_colors: int = 15) -> None:
+def main(
+    set_name: str,
+    min_colors: int = 3,
+    max_colors: int = 15,
+    n_images: Optional[int] = None,
+) -> None:
     """Main function to process all images in the set."""
     images_paths = get_images_in_folder(folder_path=os.path.join(DATA_FOLDER, set_name))
+    if n_images is not None and n_images < len(images_paths):
+        images_paths = sample(images_paths, k=n_images)
 
     num_cpus = multiprocessing.cpu_count()
 
@@ -99,6 +120,21 @@ if __name__ == "__main__":
         default=15,
         type=int,
     )
+    parser.add_argument(
+        "-n",
+        "--n_images",
+        default=None,
+        type=int,
+        help=(
+            "The number of images in the set to process. Defaults to None (process them all)."
+        ),
+    )
+
     args = parser.parse_args()
 
-    main(set_name=args.set_name, min_colors=args.min_colors, max_colors=args.max_colors)
+    main(
+        set_name=args.set_name,
+        min_colors=args.min_colors,
+        max_colors=args.max_colors,
+        n_images=args.n_images,
+    )

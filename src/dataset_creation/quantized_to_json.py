@@ -1,5 +1,4 @@
 import argparse
-import glob
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -13,7 +12,7 @@ from google import genai
 from PIL import Image
 from tqdm import tqdm
 
-from dataset_creation.utils import DATA_FOLDER
+from dataset_creation.utils import DATA_FOLDER, get_images_in_folder
 
 
 def process_image(
@@ -48,7 +47,7 @@ def main(set_name: str = "pexels_images") -> None:
     quantized_folder = os.path.join(DATA_FOLDER, f"quantized_{set_name}")
 
     # Get all image paths
-    image_paths = glob.glob(os.path.join(quantized_folder, "*"))
+    image_paths = get_images_in_folder(folder_path=quantized_folder)
 
     # Process images in threads
     with ThreadPoolExecutor() as executor:

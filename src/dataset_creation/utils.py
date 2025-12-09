@@ -70,9 +70,14 @@ def get_image_palette(img: Image.Image) -> List[str]:
         ]
     else:
         # Fallback if getpalette fails
-        rgb_colors: List[Tuple[int, int, int]] = list(set(img.getdata()))  # type: ignore[arg-type]
+        rgb_colors: List[Tuple[int, int, int]] = list(img.getdata())  # type: ignore[arg-type]
 
-    return [rgb_to_hex(rgb=rgb) for rgb in rgb_colors]
+    # Count occurrences of each color
+    color_count = Counter(rgb_colors)
+
+    # Sort colors by frequency
+    sorted_colors = sorted(color_count.items(), key=lambda x: x[1], reverse=True)
+    return [rgb_to_hex(color) for color, _ in sorted_colors]
 
 
 def get_image_palette_with_mask(
@@ -90,7 +95,7 @@ def get_image_palette_with_mask(
     Returns:
         List[str]: The colors as hexcodes.
     """
-    alpha_im = Image.fromarray(binary_mask.astype(np.uint8), mode="1")
+    alpha_im = Image.fromarray((binary_mask * 255).astype(np.uint8), mode="L")
     img = img.copy()  # Copy to keep the original image unchanged
     img.putalpha(alpha_im)
 
@@ -104,10 +109,10 @@ def get_image_palette_with_mask(
 
     discard_threshold = non_transparent_pixels.shape[0] * threshold
 
-    # Convert to hex
+    # Convert to hex and sort by frequence (most frequent first)
     return [
         rgb_to_hex(rgb=color)
-        for color, freq in color_count.items()
+        for color, freq in sorted(color_count.items(), reverse=True, key=lambda x: x[1])
         if freq >= discard_threshold
     ]
 
@@ -126,7 +131,6 @@ def recolor_palette_image(
     return Image.fromarray(arr)
 
 
-<<<<<<< Updated upstream
 def recolor(
     img: Image.Image, color_mapping: Dict[Tuple[int, int, int], Tuple[int, int, int]]
 ) -> Image.Image:
@@ -202,17 +206,16 @@ def recolor_by_nearest(
     used_palette_subset = [(int(r), int(g), int(b)) for r, g, b in unique_colors]
 
     return Image.fromarray(recolored_arr.astype(np.uint8), "RGB"), used_palette_subset
-=======
-def hex_to_hsl(hex_colors: str) -> Tuple[float, float, float]:
+
+
+def hex_to_hsl(hex_colors: str) -> np.typing.NDArray[np.float32]:
     """Convert palette hex colors to HSL for plotting"""
-    hsl_colors = []
+    hsl_colors: List[Tuple[float, float, float]] = []
     for hex_color in hex_colors:
         # Convert hex to RGB
-        rgb = np.array([int(hex_color[i:i+2], 16) for i in (1, 3, 5)]) / 255.0
+        rgb = np.array([int(hex_color[i : i + 2], 16) for i in (1, 3, 5)]) / 255.0
         # Convert RGB to LAB
         hsl = colorsys.rgb_to_hls(rgb[0], rgb[1], rgb[2])
         hsl_colors.append(hsl)
 
-    hsl_colors = np.array(hsl_colors)
-    return hsl_colors
->>>>>>> Stashed changes
+    return np.array(hsl_colors)
