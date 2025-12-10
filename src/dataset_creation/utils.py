@@ -60,6 +60,19 @@ def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
     return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
 
 
+def hex_to_hsl(hex_colors: str) -> np.typing.NDArray[np.float32]:
+    """Convert palette hex colors to HSL for plotting"""
+    hsl_colors: List[Tuple[float, float, float]] = []
+    for hex_color in hex_colors:
+        # Convert hex to RGB
+        rgb = np.array([int(hex_color[i : i + 2], 16) for i in (1, 3, 5)]) / 255.0
+        # Convert RGB to LAB
+        hsl = colorsys.rgb_to_hls(rgb[0], rgb[1], rgb[2])
+        hsl_colors.append(hsl)
+
+    return np.array(hsl_colors)
+
+
 def get_image_palette(img: Image.Image) -> List[str]:
     """Returns the image palette as a list of hexcodes."""
     colors = img.getpalette()
@@ -115,20 +128,6 @@ def get_image_palette_with_mask(
         for color, freq in sorted(color_count.items(), reverse=True, key=lambda x: x[1])
         if freq >= discard_threshold
     ]
-
-
-def recolor_palette_image(
-    img: Image.Image, color_mapping: Dict[Tuple[int, int, int], Tuple[int, int, int]]
-) -> Image.Image:
-    """Returns the image recolored given a RGB to RGB mapping."""
-    arr = np.array(img)
-
-    # Vectorized recoloring
-    for src, dst in color_mapping.items():
-        mask = np.all(arr == src, axis=-1)
-        arr[mask] = dst
-
-    return Image.fromarray(arr)
 
 
 def recolor(
@@ -208,14 +207,42 @@ def recolor_by_nearest(
     return Image.fromarray(recolored_arr.astype(np.uint8), "RGB"), used_palette_subset
 
 
-def hex_to_hsl(hex_colors: str) -> np.typing.NDArray[np.float32]:
-    """Convert palette hex colors to HSL for plotting"""
-    hsl_colors: List[Tuple[float, float, float]] = []
-    for hex_color in hex_colors:
-        # Convert hex to RGB
-        rgb = np.array([int(hex_color[i : i + 2], 16) for i in (1, 3, 5)]) / 255.0
-        # Convert RGB to LAB
-        hsl = colorsys.rgb_to_hls(rgb[0], rgb[1], rgb[2])
-        hsl_colors.append(hsl)
+def recolor_to_palette(
+    img: Image.Image, palette: List[Tuple[int, int, int]]
+) -> Image.Image:
+    """
+    Remap every pixel in an RGB(A) PIL image to the nearest color in `palette`.
 
-    return np.array(hsl_colors)
+    Args:
+        img: The PIL Image (RGB or RGBA or others)
+        palette: List of target colors (R,G,B) with 0-255 ints
+
+    Returns:
+        Recolored PIL Image in mode "RGB" or "RGBA" (if alpha preserved)
+    """
+    rgb_img = img.convert("RGB")
+    pixels_rgb = np.asarray(rgb_img, dtype=np.uint8)
+
+    # Palette array (N, 3)
+    palette_arr = np.array(palette, dtype=np.uint8)
+    if palette_arr.ndim != 2 or palette_arr.shape[1] != 3:
+        raise ValueError("palette must be an iterable of (R,G,B) tuples")
+
+    # Upcast to signed integer to avoid uint8 wrapping on subtraction:
+    pixels_i = pixels_rgb.astype(np.int16)  # (H, W, 3)
+    palette_i = palette_arr.astype(np.int16)  # (N, 3)
+
+    # Compute squared distances using broadcasting:
+    # pixels_i -> (H, W, 1, 3)
+    # palette_i -> (1, 1, N, 3)
+    diff = pixels_i[:, :, None, :] - palette_i[None, None, :, :]
+    # sum of squares (use int32 to be safe)
+    dist2 = np.sum(diff.astype(np.int32) ** 2, axis=-1)  # (H, W, N)
+
+    # Index of closest palette color (H, W)
+    nearest = np.argmin(dist2, axis=-1)
+
+    # Map pixels to palette -> (H, W, 3)
+    recolored_rgb = palette_arr[nearest]
+
+    return Image.fromarray(recolored_rgb.astype(np.uint8), "RGB")
