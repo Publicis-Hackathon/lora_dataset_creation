@@ -1,27 +1,184 @@
-# FIBO
+# Color-Quantized Dataset Generation for FIBO
 
-Bria test UI: https://platform.bria.ai/labs/fibo
-Paper : https://arxiv.org/pdf/2511.06876
-Datasets:
--  https://huggingface.co/spaces/HuggingFaceM4/FineVision
+This repository contains the full pipeline used to generate a **color-quantized image dataset in FIBO format**, including palette extraction, structured JSON generation, object-level color annotation, and final dataset assembly.
 
-## SAM
-Request access to the model here : https://huggingface.co/facebook/sam3
-Then authenticate using : `hf auth login`
+The goal of this pipeline is to produce images paired with **explicit color palettes**—both globally and per-object—to enable color-aware image generation with FIBO.
 
-## Dataset preparation
-First install the repo as a package with `uv pip install -e .` (just needed the first time).
+---
 
-### Quantization step
-Then you can quantize the dataset via command line:
+## Overview of the Dataset Creation Pipeline
+
+### 1. Color Quantization & Palette Extraction
+
+Each input image is first color-quantized using a **small number of colors (3–15)**. Two quantization strategies are used:
+
+* **K-Means**
+* **Max Coverage**
+
+To increase diversity and better cover the color spectrum, random color assignments are applied to a subset of images.
+
+At this stage, a **global color palette** is extracted for each image.
+
+Below is the HSL color distribution for a subset of the final dataset:
+
+![HSL color distribution](./images/plot_HSL.png)
+
+---
+
+### 2. Structured JSON Prompt Creation
+
+Each quantized image is then sent to **Gemini-2.5-flash**, which generates a structured **JSON description** of the image.
+
+These JSON prompts describe:
+
+* Scene layout
+* Objects
+* Attributes relevant for image generation
+
+---
+
+### 3. Object-Specific Palette Extraction
+
+Using the object descriptions from the generated JSON prompts, images are segmented with **SAM3**.
+
+For each detected object:
+
+* A **per-object color palette** is extracted
+* Colors are selected as a subset of the image’s global palette
+
+---
+
+### 4. Final Dataset Assembly
+
+The final dataset is built by:
+
+* Consolidating all images into a single folder
+* Injecting color palette information into the JSON prompts
+* Saving all prompts and metadata into a `metadata.csv` file
+
+#### Added JSON Fields
+
+To support color-aware generation, the following fields are added:
+
+* **`aesthetics.color_palette`**
+  A list of hex color codes representing the image’s global palette.
+
+* **`object.object_color_palette`**
+  A subset of the global palette corresponding to each object.
+
+---
+
+## Installation
+
+### Prerequisites
+
+1. Request access to **SAM3**:
+   [https://huggingface.co/facebook/sam3](https://huggingface.co/facebook/sam3)
+
+2. Authenticate with Hugging Face:
+
 ```bash
-uv run src/dataset_creation/raw_to_quantized.py --set_name pexels_images
+hf auth login
 ```
 
-### Structured prompt extraction
-Clone `.env.dist` to `.env`, and specify your google API key.
+---
 
-You can then extract the structured prompts from the quantized images by running:
+### Setup
+
+1. Install the repository as a package (required once):
+
 ```bash
-uv run src/dataset_creation/quantized_to_json.py --set_name pexels_images
+uv pip install -e .
 ```
+
+2. Create your environment file:
+
+```bash
+cp .env.dist .env
+```
+
+3. Add your **Google API key** to `.env`.
+
+4. Update the `DATA_FOLDER` path in:
+
+```
+src/dataset_creation/utils.py
+```
+
+This should point to the directory containing your image datasets.
+
+---
+
+## Running the Pipeline
+
+Run the following commands for each dataset folder inside `DATA_FOLDER`:
+
+```bash
+uv run src/dataset_creation/raw_to_quantized.py --set_name <folder_name>
+uv run src/dataset_creation/quantized_to_json.py --set_name <folder_name>
+uv run src/dataset_creation/object_palette.py --set_name <folder_name>
+```
+
+Once all folders have been processed, generate the final dataset:
+
+```bash
+uv run src/dataset_creation/create_final_dataset.py
+```
+
+---
+
+## Results
+
+Image generation is performed using the **FIBO generation script**.
+
+To evaluate generalization, we selected **unseen images from Pexels** and ran them through the same preprocessing pipeline to obtain structured JSON prompts.
+
+These prompts were then used to generate images using our **fine-tuned FIBO LoRA**.
+
+### Observations
+
+* The generated images are visually strong and structurally consistent.
+* Due to limited compute and training data (≈1500 images), colors do not always exactly match the specified palettes.
+
+---
+
+### Post-Processing: Palette-Based Recoloring
+
+To address color mismatches, we apply a simple **per-pixel recoloring step**:
+
+* Each pixel is reassigned to the **closest color in the palette**
+* This enforces strict color adherence without altering image structure
+
+---
+
+### Visual Examples
+
+From left to right:
+
+1. Original Pexels image
+2. Quantized image used for JSON extraction
+3. Raw image generated by the LoRA
+4. Recolored image (palette-enforced)
+
+*(Best viewed zoomed in)*
+
+![example 0](./images/subplot_pexels-karleykosmos-4902634.jpg)
+![example 1](./images/subplot_pexels-moose-photos-170195-1037993.jpg)
+![example 2](./images/subplot_pexels-nubikini-386009.jpg)
+![example 3](./images/subplot_pexels-olly-3756616.jpg)
+![example 4](./images/subplot_pexels-pixabay-248241.jpg)
+![example 5](./images/subplot_pexels-pixabay-534124.jpg)
+![example 6](./images/subplot_pexels-poliromaa-9985720.jpg)
+![example 7](./images/subplot_pexels-shvetsa-6664246.jpg)
+
+---
+
+## Summary
+
+This pipeline enables:
+
+* Explicit color control in image datasets
+* Object-level palette annotation
+* Structured prompts suitable for color-aware generative models like FIBO
+
+Despite limited training data, results demonstrate strong potential, especially when combined with lightweight post-processing.
